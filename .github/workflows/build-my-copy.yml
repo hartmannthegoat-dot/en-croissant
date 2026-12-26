@@ -1,0 +1,74 @@
+# Builds an installer for personal use. Needs no secrets or signing keys.
+name: Build my copy
+on:
+  workflow_dispatch:
+    inputs:
+      system:
+        description: "Which computer is it for?"
+        type: choice
+        options:
+          - Windows
+          - Mac (M1 or newer)
+          - Mac (Intel)
+          - Linux
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ inputs.system == 'Windows' && 'windows-latest' || inputs.system == 'Linux' && 'ubuntu-24.04' || 'macos-latest' }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ inputs.system == 'Mac (Intel)' && 'x86_64-apple-darwin' || inputs.system == 'Mac (M1 or newer)' && 'aarch64-apple-darwin' || '' }}
+      AIX_EXTENSION_TARGET: ${{ inputs.system == 'Windows' && 'windows_amd64' || inputs.system == 'Linux' && 'linux_amd64' || inputs.system == 'Mac (Intel)' && 'osx_amd64' || 'osx_arm64' }}
+      AIX_EXTENSION_FORCE_DOWNLOAD: "1"
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.TARGET }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Include the Visual C++ runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/prepare-windows-runtime.ps1
+
+      - name: Build the installer
+        run: |
+          echo '{"bundle":{"createUpdaterArtifacts":false}}' > src-tauri/no-updater.json
+          args=(--config src-tauri/no-updater.json)
+          case "$RUNNER_OS" in
+            Windows) args+=(--bundles nsis --config src-tauri/target/windows-runtime.json) ;;
+            macOS) args+=(--target "$TARGET" --bundles dmg) ;;
+            Linux) args+=(--bundles deb) ;;
+          esac
+          pnpm tauri build "${args[@]}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: en-croissant-installer
+          if-no-files-found: error
+          path: |
+            src-tauri/target/**/bundle/nsis/*.exe
+            src-tauri/target/**/bundle/dmg/*.dmg
+            src-tauri/target/**/bundle/deb/*.deb
