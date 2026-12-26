@@ -20,7 +20,7 @@ import type {
 } from "jotai/vanilla/utils/atomWithStorage";
 import type { ReviewLog } from "ts-fsrs";
 import { z } from "zod";
-import { commands, type BestMoves, type GoMode } from "@/bindings";
+import { commands, type BestMoves, type GoMode, type ScoreValue } from "@/bindings";
 import { DEFAULT_TIME_CONTROL, type OpponentSettings } from "@/components/boards/OpponentForm";
 import { type Position, positionSchema } from "@/components/files/opening";
 import type { LocalOptions } from "@/components/panels/database/DatabasePanel";
@@ -201,6 +201,7 @@ export const showDestsAtom = atomWithStorage<boolean>("show-dests", true);
 export const moveHighlightAtom = atomWithStorage<boolean>("move-highlight", true);
 export const snapArrowsAtom = atomWithStorage<boolean>("snap-dests", true);
 export const showArrowsAtom = atomWithStorage<boolean>("show-arrows", true);
+export const arrowScoreAtom = atomWithStorage<"none" | "score" | "loss">("arrow-score", "score");
 export const showConsecutiveArrowsAtom = atomWithStorage<boolean>("show-consecutive-arrows", false);
 export const showVariationArrowsAtom = atomWithStorage<boolean>("show-variation-arrows", false);
 export const eraseDrawablesOnClickAtom = atomWithStorage<boolean>(
@@ -604,15 +605,17 @@ export const engineProgressFamily = atomFamily(
     (a, b) => a.tab === b.tab && a.engine === b.engine,
 );
 
+type ArrowMove = { pv: string[]; winChance: number; score: ScoreValue };
+
 // returns the best moves of each engine for the current position
 export const bestMovesFamily = atomFamily(
     ({ fen, gameMoves }: { fen: string; gameMoves: string[] }) =>
-        atom<Map<number, { pv: string[]; winChance: number }[]>>((get) => {
+        atom<Map<number, ArrowMove[]>>((get) => {
             const tab = get(activeTabAtom);
             if (!tab) return new Map();
             const engines = get(enginesAtom);
             if (!engines) return new Map();
-            const bestMoves = new Map<number, { pv: string[]; winChance: number }[]>();
+            const bestMoves = new Map<number, ArrowMove[]>();
             let n = 0;
             for (const engine of engines.filter((e) => e.loaded)) {
                 const engineMoves = get(engineMovesFamily({ tab, engine: engine.id }));
@@ -634,12 +637,12 @@ export const bestMovesFamily = atomFamily(
                     );
                     bestMoves.set(
                         n,
-                        moves.reduce<{ pv: string[]; winChance: number }[]>((acc, m) => {
+                        moves.reduce<ArrowMove[]>((acc, m) => {
                             const winChance = getWinChance(
                                 normalizeScore(m.score.value, pos?.turn || "white"),
                             );
                             if (bestWinChange - winChance < 10) {
-                                acc.push({ pv: m.uciMoves, winChance });
+                                acc.push({ pv: m.uciMoves, winChance, score: m.score.value });
                             }
                             return acc;
                         }, []),

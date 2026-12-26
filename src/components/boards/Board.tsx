@@ -24,6 +24,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Chessground, type ChessgroundRef } from "@/chessground/Chessground";
 import {
   autoPromoteAtom,
+  arrowScoreAtom,
   bestMovesFamily,
   currentEvalOpenAtom,
   currentShowCommentsAtom,
@@ -51,6 +52,7 @@ import classes from "@/styles/Chessboard.module.css";
 import { ANNOTATION_INFO, isBasicAnnotation } from "@/utils/annotation";
 import { getMoveDestination, getVariationLine } from "@/utils/chess";
 import { chessopsError, forceEnPassant, positionFromFen } from "@/utils/chessops";
+import { arrowScoreSvg, formatArrowScore } from "@/utils/arrowScore";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import ShowMaterial from "../common/ShowMaterial";
 import { TreeStateContext } from "../common/TreeStateContext";
@@ -137,6 +139,7 @@ function Board({
   const showDests = useAtomValue(showDestsAtom);
   const moveHighlight = useAtomValue(moveHighlightAtom);
   const showArrows = useAtomValue(showArrowsAtom);
+  const arrowScore = useAtomValue(arrowScoreAtom);
   const showVariationArrows = useAtomValue(showVariationArrowsAtom);
   const showConsecutiveArrows = useAtomValue(showConsecutiveArrowsAtom);
   const eraseDrawablesOnClick = useAtomValue(eraseDrawablesOnClickAtom);
@@ -246,7 +249,7 @@ function Board({
     for (const [i, moves] of entries) {
       if (i < 4) {
         const bestWinChance = moves[0].winChance;
-        for (const [j, { pv, winChance }] of moves.entries()) {
+        for (const [j, { pv, winChance, score }] of moves.entries()) {
           const posClone = pos.clone();
           let prevSquare = null;
           for (const [ii, uci] of pv.entries()) {
@@ -282,6 +285,13 @@ function Board({
                   modifiers: {
                     lineWidth: brushSize,
                   },
+                  customSvg:
+                    ii === 0 && arrowScore !== "none"
+                      ? {
+                          html: arrowScoreSvg(formatArrowScore(score, moves[0].score, arrowScore)),
+                          center: "label",
+                        }
+                      : undefined,
                 });
                 prevSquare = to;
               } else {

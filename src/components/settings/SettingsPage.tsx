@@ -34,6 +34,7 @@ import posthog from "posthog-js";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  arrowScoreAtom,
   autoPromoteAtom,
   autoSaveAtom,
   defaultPanelTabAtom,
@@ -180,6 +181,7 @@ export default function Page() {
 
   const [moveMethod, setMoveMethod] = useAtom(moveMethodAtom);
   const [pieceAnimation, setPieceAnimation] = useAtom(pieceAnimationAtom);
+  const [arrowScore, setArrowScore] = useAtom(arrowScoreAtom);
   const [moveNotationType, setMoveNotationType] = useAtom(moveNotationTypeAtom);
   const [showCoordinates, setShowCoordinates] = useAtom(showCoordinatesAtom);
   const [materialDisplay, setMaterialDisplay] = useAtom(materialDisplayAtom);
@@ -212,6 +214,25 @@ export default function Page() {
         description: t("Settings.Arrows.Desc"),
         keywords: ["arrows", "analysis"],
         render: () => <SettingsSwitch atom={showArrowsAtom} />,
+      },
+      {
+        id: "arrow-score",
+        category: "board",
+        title: t("Settings.ArrowScore"),
+        description: t("Settings.ArrowScore.Desc"),
+        keywords: ["arrows", "analysis", "score", "evaluation", "numbers"],
+        render: () => (
+          <Select
+            data={[
+              { label: t("Settings.ArrowScore.None"), value: "none" },
+              { label: t("Settings.ArrowScore.Score"), value: "score" },
+              { label: t("Settings.ArrowScore.Loss"), value: "loss" },
+            ]}
+            allowDeselect={false}
+            value={arrowScore}
+            onChange={(val) => setArrowScore(val as "none" | "score" | "loss")}
+          />
+        ),
       },
       {
         id: "variation-arrows",
@@ -687,6 +708,7 @@ export default function Page() {
     [
       t,
       i18n,
+      arrowScore,
       moveNotationType,
       moveMethod,
       pieceAnimation,
